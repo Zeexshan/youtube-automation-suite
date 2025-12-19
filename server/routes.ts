@@ -12,5 +12,9 @@ export async function registerRoutes(
   // use storage to perform CRUD operations on the storage interface
   // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
 
+  app.get('/', (req, res) => {
+    res.send('<h1>Python Tool Ready</h1><p>Run main.py in the shell.</p>');
+  });
+
   return httpServer;
 }
