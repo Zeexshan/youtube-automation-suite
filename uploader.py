@@ -42,6 +42,14 @@ class YouTubeUploader:
         """Javascript Click (Ignores obstructions)"""
         self.driver.execute_script("arguments[0].click();", element)
     
+    def safe_click(self, element):
+        """Executes a JavaScript click to bypass ALL overlays."""
+        try:
+            self.driver.execute_script("arguments[0].click();", element)
+            time.sleep(0.5)
+        except Exception as e:
+            print(f"{Fore.YELLOW}JS Click failed: {e}{Style.RESET_ALL}")
+    
     def handle_popups(self):
         """Aggressively closes any dialogs blocking the screen"""
         try:
@@ -179,17 +187,18 @@ class YouTubeUploader:
                 try:
                     print(f"{Fore.CYAN}[INFO] Adding to playlist: {playlist_name}{Style.RESET_ALL}")
                     # 1. Click 'Playlists' Dropdown (Wait 10s)
-                    WebDriverWait(self.driver, 10).until(EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='Playlists']"))).click()
+                    playlist_btn = WebDriverWait(self.driver, 10).until(EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='Playlists']")))
+                    self.safe_click(playlist_btn)
                     time.sleep(1)
                     
                     # 2. Find Checkbox by Text (Wait 10s)
                     checkbox = WebDriverWait(self.driver, 10).until(EC.element_to_be_clickable((By.XPATH, f"//span[contains(text(), '{playlist_name}')]/ancestor::ytcp-checkbox-lit")))
-                    checkbox.click()
+                    self.safe_click(checkbox)
                     time.sleep(1)
                     
                     # 3. Click Done
                     done_btn = WebDriverWait(self.driver, 10).until(EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='Done']")))
-                    self.force_click(done_btn)
+                    self.safe_click(done_btn)
                     
                 except TimeoutException:
                     print(f"{Fore.YELLOW}[WARNING] Playlist '{playlist_name}' not found. Uploading without it.{Style.RESET_ALL}")
