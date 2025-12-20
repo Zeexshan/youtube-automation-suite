@@ -1,0 +1,6 @@
+selenium
+undetected-chromedriver
+customtkinter
+colorama
+webdriver-manager
+packaging
