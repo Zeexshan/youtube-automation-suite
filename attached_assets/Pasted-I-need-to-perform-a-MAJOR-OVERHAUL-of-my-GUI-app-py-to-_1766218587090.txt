@@ -1,0 +1,50 @@
+I need to perform a MAJOR OVERHAUL of my GUI (`app.py`) to turn it into a full "Dashboard."
+I have uploaded the current `app.py` and `preprocessor.py`.
+
+Please implement the following 4 features by modifying `app.py` and creating a new `templates_manager.py`.
+
+### FEATURE 1: THE TEMPLATE SYSTEM (New File)
+Create a new file named `templates_manager.py`.
+- Class `TemplateManager`:
+  - Manages a `templates.json` file.
+  - Methods: `save_template(name, data)`, `load_templates()` (returns dict), `delete_template(name)`.
+  - **Editing Logic:** If `save_template` is called with a name that already exists, it should OVERWRITE the existing data (this allows editing).
+  - Data Structure: `{"Template Name": {"description": "...", "tags": ["tag1"], "visibility": "private"}}`.
+
+### FEATURE 2: INPUT SECTION (Modify `app.py`)
+In the "Workflow" frame, replace the current buttons with a new "Input Management" section:
+- **Button 1:** "📂 Open Input Folder". 
+  - Action: Opens the `input_videos` directory using `os.startfile(path)` (Windows) or `subprocess.call(['open', path])` (Mac). Ensure the folder exists first.
+  - Label: "Step 1: Open Folder & Drop Files".
+- **Button 2:** "⚡ Process & Import". 
+  - Action: Runs `preprocessor.scan_and_process()` in a background thread. 
+  - **Crucial:** When finished, it must trigger a `refresh_dashboard()` method to update the GUI list.
+
+### FEATURE 3: THE VIDEO DASHBOARD (Scrollable List)
+Replace the middle/bottom section of `app.py` with a `CTkScrollableFrame` labeled "Ready to Upload".
+- Create a method `refresh_dashboard()` that clears and rebuilds this list by scanning the `ready_to_upload` directory.
+- **Row Layout (for each video folder):**
+  - **Label:** Video Title (Truncated to 40 chars).
+  - **Label:** Status (Read from `metadata.json`, e.g., "Pending" or "Uploaded").
+  - **Button:** "✏️ Edit" (Opens the Popup Editor).
+  - **Button:** "❌ Delete" (Deletes the folder and refreshes list).
+  - Use `grid` layout for alignment.
+
+### FEATURE 4: THE EDITOR POPUP (CTkToplevel)
+When "Edit" is clicked, open a `CTkToplevel` window.
+- **Components:**
+  - **Title Entry:** Pre-filled with video title (Editable).
+  - **Template Dropdown:** Fetches names from `TemplateManager`. Selection auto-fills Description, Tags, and Visibility fields.
+  - **Description Box:** Large `CTkTextbox`.
+  - **Tags Entry:** Simple text entry.
+  - **Visibility Dropdown:** ["Private", "Public", "Unlisted"].
+  - **"Save as Template" Button:** Opens a small dialog to enter a Template Name. If name exists, confirm overwrite (Edit mode).
+  - **"Save Video" Button:** Writes changes to the video's `metadata.json` and closes popup.
+
+### TECHNICAL REQUIREMENTS
+1. **Refactor:** Keep `app.py` class-based. Keep the `TextRedirector` and Console Log at the very bottom.
+2. **Threading:** Ensure `scan_and_process` and `upload_all` run in threads.
+3. **Import:** Import `TemplateManager` in `app.py` and initialize it in `__init__`.
+4. **Safety:** Handle cases where `metadata.json` might be missing or corrupted.
+
+Execute this overhaul now.
