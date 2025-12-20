@@ -5,6 +5,7 @@ import undetected_chromedriver as uc
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import TimeoutException, NoSuchElementException
 from colorama import Fore, Style
 
 class YouTubeUploader:
@@ -132,6 +133,31 @@ class YouTubeUploader:
                 self.force_click(self.driver.find_element(By.NAME, "UNLISTED"))
             else:
                 self.force_click(self.driver.find_element(By.NAME, "PRIVATE"))
+            
+            # PLAYLIST LOGIC
+            playlist_name = metadata.get('playlist', '').strip()
+            
+            if not playlist_name or playlist_name == "(None)":
+                print(f"{Fore.CYAN}[INFO] No playlist selected. Skipping.{Style.RESET_ALL}")
+            else:
+                try:
+                    print(f"{Fore.CYAN}[INFO] Adding to playlist: {playlist_name}{Style.RESET_ALL}")
+                    # 1. Click 'Playlists' Dropdown (Wait 5s)
+                    WebDriverWait(self.driver, 5).until(EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='Playlists']"))).click()
+                    
+                    # 2. Find Checkbox by Text
+                    checkbox = WebDriverWait(self.driver, 5).until(EC.element_to_be_clickable((By.XPATH, f"//span[contains(text(), '{playlist_name}')]/ancestor::ytcp-checkbox-lit")))
+                    checkbox.click()
+                    
+                    # 3. Click Done
+                    self.driver.find_element(By.XPATH, "//button[@aria-label='Done']").click()
+                    
+                except TimeoutException:
+                    print(f"{Fore.YELLOW}[WARNING] Playlist '{playlist_name}' not found. Uploading without it.{Style.RESET_ALL}")
+                except Exception as e:
+                    print(f"{Fore.YELLOW}[WARNING] Playlist error: {e}. Continuing.{Style.RESET_ALL}")
+                finally:
+                    time.sleep(1)  # Safety pause
                 
             # Done
             print(f"{Fore.CYAN}Publishing...{Style.RESET_ALL}")

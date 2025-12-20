@@ -32,7 +32,7 @@ class TemplateManager:
         
         Args:
             name (str): Template name
-            data (dict): Template data with keys: description, tags, visibility
+            data (dict): Template data with keys: description, tags, visibility, playlist
         
         Returns:
             bool: True if successful, False otherwise
@@ -42,7 +42,8 @@ class TemplateManager:
             templates[name] = {
                 "description": data.get("description", ""),
                 "tags": data.get("tags", []),
-                "visibility": data.get("visibility", "private")
+                "visibility": data.get("visibility", "private"),
+                "playlist": data.get("playlist", "")
             }
             
             with open(self.templates_path, 'w') as f:

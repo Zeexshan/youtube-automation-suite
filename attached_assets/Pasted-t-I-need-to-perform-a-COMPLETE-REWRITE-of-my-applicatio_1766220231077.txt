@@ -1,0 +1,108 @@
+t
+I need to perform a COMPLETE REWRITE of my application to achieve a "Premium Apple Aesthetic."
+You must follow the specifications below EXACTLY. Do not hallucinate web features; use only `customtkinter`.
+
+### SECTION 1: PREPARATION & IMPORTS
+**Action:** Update `uploader.py` to include these VITAL imports at the top (required for the new logic):
+```python
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import TimeoutException, NoSuchElementException
+
+```
+
+### SECTION 2: THE "APPLE DARK" THEME ENGINE
+
+**Action:** Completely rewrite `app.py`. Start with this color system and configuration:
+
+**Window Config:** 1200x850, Title: "YouTube Command Center", Resizable: True.
+**Theme:** Appearance="Dark".
+
+**Color Dictionary (Use these exact codes):**
+
+```python
+COLORS = {
+    'bg_dark': '#0D0D0D',           # Main Window Background
+    'bg_sidebar': '#1C1C1E',        # Sidebar Background
+    'bg_card': '#2C2C2E',           # Card Background
+    'bg_elevated': '#3A3A3C',       # Hover/Dropdowns
+    'accent_blue': '#0A84FF',       # Primary Actions
+    'accent_green': '#30D158',      # Success
+    'accent_red': '#FF453A',        # Danger
+    'text_primary': '#FFFFFF',      # Headings
+    'text_secondary': '#98989D',    # Subtitles
+    'border': '#38383A'             # Thin Borders
+}
+
+```
+
+### SECTION 3: THE LAYOUT (Fixed Sidebar)
+
+Implement the GUI using `grid()`:
+
+* **Column 0:** Sidebar (Width 280px, Fixed).
+* **Column 1:** Main Content (Weight 1, Expandable).
+
+**Sidebar Components:**
+
+1. **Header:** Label "🎬 Command Center" (Font: SF Pro/Segoe UI, Size 20, Bold).
+2. **Nav Buttons:** "📁 Open Folder", "⚡ Import Videos". Use `height=44`, `corner_radius=10`, `anchor="w"`.
+3. **Footer:** "🚀 START UPLOAD" button pinned to the bottom. (`fg_color=COLORS['accent_blue']`, `height=50`).
+
+**Main Area Components:**
+
+1. **Container:** `CTkScrollableFrame` (bg_color=`COLORS['bg_dark']`).
+2. **Video Cards:** Use a helper function `create_card(parent, video_data)`.
+* **Visuals:** `fg_color=COLORS['bg_card']`, `corner_radius=16`, `border_width=1`.
+* **Content:** Title (Bold), Status (Green Dot + Text), Playlist Badge (Blue Pill style).
+* **Actions:** "✏️ Edit" and "❌ Delete" buttons on the right.
+
+
+
+### SECTION 4: THE BULLETPROOF LOGIC
+
+**1. Database (`templates_manager.py`):**
+
+* Update `DEFAULT_STRUCTURE` to include `"playlist": ""`.
+
+**2. Editor Popup (`app.py`):**
+
+* Add a `CTkComboBox` for Playlists.
+* **Crucial:** Add "(None)" as the first option.
+* On Save: If "(None)" is selected, save `playlist` as `""` (empty string).
+
+**3. Uploader Logic (`uploader.py`):**
+
+* Replace the upload loop logic with this **Fail-Safe Sequence**:
+
+```python
+# PLAYLIST LOGIC
+playlist_name = metadata.get('playlist', '').strip()
+
+if not playlist_name or playlist_name == "(None)":
+    print("[INFO] No playlist selected. Skipping.")
+else:
+    try:
+        print(f"[INFO] Adding to playlist: {playlist_name}")
+        # 1. Click 'Playlists' Dropdown (Wait 5s)
+        WebDriverWait(self.driver, 5).until(EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='Playlists']"))).click()
+        
+        # 2. Find Checkbox by Text
+        checkbox = WebDriverWait(self.driver, 5).until(EC.element_to_be_clickable((By.XPATH, f"//span[contains(text(), '{playlist_name}')]/ancestor::ytcp-checkbox-lit")))
+        checkbox.click()
+        
+        # 3. Click Done
+        self.driver.find_element(By.XPATH, "//button[@aria-label='Done']").click()
+        
+    except TimeoutException:
+        print(f"[WARNING] Playlist '{playlist_name}' not found. Uploading without it.")
+    except Exception as e:
+        print(f"[WARNING] Playlist error: {e}. Continuing.")
+    finally:
+        time.sleep(1) # Safety pause
+
+```
+
+**Execute this Plan.** Ensure all new UI elements use the `COLORS` dictionary for consistency.
+
