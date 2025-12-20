@@ -7,3 +7,29 @@ packages = ["chromedriver", "chromium", "geckodriver"]
 
 [env]
 PYTHONPATH = "$PYTHONPATH:$PWD"
+
+[agent]
+expertMode = true
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Run YouTube Uploader"
+
+[[workflows.workflow]]
+name = "Run YouTube Uploader"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python app.py"
+
+[workflows.workflow.metadata]
+outputType = "vnc"

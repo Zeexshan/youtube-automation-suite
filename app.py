@@ -411,6 +411,10 @@ class YouTubeAutomationApp(ctk.CTk):
                 print(f"{Fore.YELLOW}No videos found{Style.RESET_ALL}")
                 return
             
+            # === TASK 3: CREATE UPLOADED_VIDEOS FOLDER ===
+            uploaded_dir = "uploaded_videos"
+            os.makedirs(uploaded_dir, exist_ok=True)
+            
             folders = [f for f in os.listdir(OUTPUT_DIR) if os.path.isdir(os.path.join(OUTPUT_DIR, f))]
             
             if not folders:
@@ -436,6 +440,13 @@ class YouTubeAutomationApp(ctk.CTk):
                 if video_file and metadata:
                     if self.uploader.upload_video(video_file, metadata):
                         print(f"{Fore.GREEN}Upload successful!{Style.RESET_ALL}")
+                        # === TASK 3: MOVE TO UPLOADED_VIDEOS ===
+                        try:
+                            dest_path = os.path.join(uploaded_dir, folder)
+                            shutil.move(folder_path, dest_path)
+                            print(f"{Fore.GREEN}Moved to uploaded folder.{Style.RESET_ALL}")
+                        except Exception as e:
+                            print(f"{Fore.YELLOW}Warning: Could not move folder: {e}{Style.RESET_ALL}")
                         self.refresh_dashboard()
                     else:
                         print(f"{Fore.RED}Upload failed{Style.RESET_ALL}")

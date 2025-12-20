@@ -107,12 +107,46 @@ class YouTubeUploader:
             # We wait longer here because the file is being processed
             print(f"{Fore.CYAN}Waiting for file processing (Title box)...{Style.RESET_ALL}")
             title_input = self.wait.until(EC.element_to_be_clickable((By.ID, "textbox")))
-            time.sleep(3) # Extra safety pause
+            time.sleep(1)
             
             # Fill title
             title_input.clear()
             title_input.send_keys(metadata.get("title", "Untitled"))
             print(f"{Fore.GREEN}Title set.{Style.RESET_ALL}")
+            
+            # === TASK 1: SET DESCRIPTION ===
+            try:
+                print(f"{Fore.CYAN}Setting description...{Style.RESET_ALL}")
+                desc_box = self.wait.until(EC.presence_of_element_located((By.XPATH, "//div[contains(@aria-label,'Description')]//div[@contenteditable='true']")))
+                desc_box.clear()
+                desc_box.send_keys(metadata.get('description', ''))
+                print(f"{Fore.GREEN}Description set.{Style.RESET_ALL}")
+            except:
+                print(f"{Fore.YELLOW}Description field not found. Skipping.{Style.RESET_ALL}")
+            
+            # === TASK 1: SET TAGS ===
+            try:
+                print(f"{Fore.CYAN}Setting tags...{Style.RESET_ALL}")
+                # Scroll down
+                self.driver.execute_script("window.scrollTo(0, 500)")
+                time.sleep(1)
+                
+                # Click Show more
+                show_more_btn = self.driver.find_element(By.XPATH, "//button[@aria-label='Show more']")
+                self.force_click(show_more_btn)
+                time.sleep(1)
+                
+                # Find and fill tags input
+                tags_input = self.wait.until(EC.presence_of_element_located((By.XPATH, "//input[@aria-label='Tags']")))
+                tags_list = metadata.get('tags', [])
+                if isinstance(tags_list, list):
+                    tags_string = ", ".join(tags_list)
+                else:
+                    tags_string = str(tags_list)
+                tags_input.send_keys(tags_string)
+                print(f"{Fore.GREEN}Tags set.{Style.RESET_ALL}")
+            except:
+                print(f"{Fore.YELLOW}Tags field not found. Skipping.{Style.RESET_ALL}")
             
             # Kids Check (No)
             time.sleep(1)
@@ -121,11 +155,13 @@ class YouTubeUploader:
             
             # Click Next x3
             for i in range(3):
-                next_btn = self.driver.find_element(By.ID, "next-button")
+                next_btn = WebDriverWait(self.driver, 10).until(EC.element_to_be_clickable((By.ID, "next-button")))
                 self.force_click(next_btn)
                 time.sleep(1)
             
-            # Visibility
+            # Visibility (Scroll to ensure visibility)
+            self.driver.execute_script("window.scrollTo(0, document.body.scrollHeight)")
+            time.sleep(1)
             visibility = metadata.get("visibility", "private").lower()
             if visibility == "public":
                 self.force_click(self.driver.find_element(By.NAME, "PUBLIC"))
@@ -142,15 +178,18 @@ class YouTubeUploader:
             else:
                 try:
                     print(f"{Fore.CYAN}[INFO] Adding to playlist: {playlist_name}{Style.RESET_ALL}")
-                    # 1. Click 'Playlists' Dropdown (Wait 5s)
-                    WebDriverWait(self.driver, 5).until(EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='Playlists']"))).click()
+                    # 1. Click 'Playlists' Dropdown (Wait 10s)
+                    WebDriverWait(self.driver, 10).until(EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='Playlists']"))).click()
+                    time.sleep(1)
                     
-                    # 2. Find Checkbox by Text
-                    checkbox = WebDriverWait(self.driver, 5).until(EC.element_to_be_clickable((By.XPATH, f"//span[contains(text(), '{playlist_name}')]/ancestor::ytcp-checkbox-lit")))
+                    # 2. Find Checkbox by Text (Wait 10s)
+                    checkbox = WebDriverWait(self.driver, 10).until(EC.element_to_be_clickable((By.XPATH, f"//span[contains(text(), '{playlist_name}')]/ancestor::ytcp-checkbox-lit")))
                     checkbox.click()
+                    time.sleep(1)
                     
                     # 3. Click Done
-                    self.driver.find_element(By.XPATH, "//button[@aria-label='Done']").click()
+                    done_btn = WebDriverWait(self.driver, 10).until(EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='Done']")))
+                    self.force_click(done_btn)
                     
                 except TimeoutException:
                     print(f"{Fore.YELLOW}[WARNING] Playlist '{playlist_name}' not found. Uploading without it.{Style.RESET_ALL}")
@@ -171,7 +210,7 @@ class YouTubeUploader:
                 close_btn = self.wait.until(EC.presence_of_element_located((By.ID, "close-button")))
                 print(f"{Fore.GREEN}Upload confirmed! Closing dialog.{Style.RESET_ALL}")
                 self.force_click(close_btn)
-                time.sleep(2)
+                time.sleep(1)
             except:
                 print(f"{Fore.YELLOW}Warning: Confirmation dialog didn't appear normally.{Style.RESET_ALL}")
                 

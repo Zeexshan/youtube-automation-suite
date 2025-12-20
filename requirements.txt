@@ -5,3 +5,7 @@ colorama
 webdriver-manager
 packaging
 setuptools
+colorama
+customtkinter
+selenium
+undetected-chromedriver
