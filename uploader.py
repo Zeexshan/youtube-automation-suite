@@ -1,8 +1,7 @@
 import os
-import pickle
 import time
 import json
-from selenium import webdriver
+import undetected_chromedriver as uc
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
@@ -12,203 +11,195 @@ class YouTubeUploader:
     def __init__(self):
         self.driver = None
         self.wait = None
-        self.cookies_file = "cookies.pkl"
         
     def setup_driver(self):
-        """Initialize Selenium WebDriver with headless options"""
-        options = webdriver.ChromeOptions()
-        options.add_argument("--headless")
-        options.add_argument("--no-sandbox")
-        options.add_argument("--disable-dev-shm-usage")
-        options.add_argument("--disable-gpu")
-        options.add_argument("--disable-software-rasterizer")
+        print(f"{Fore.CYAN}Initializing Browser with Persistent Profile...{Style.RESET_ALL}")
+        options = uc.ChromeOptions()
+        options.add_argument("--start-maximized")
         
-        self.driver = webdriver.Chrome(options=options)
-        self.wait = WebDriverWait(self.driver, 15)
+        # Save login session
+        profile_path = os.path.join(os.getcwd(), "chrome_profile")
+        options.add_argument(f"--user-data-dir={profile_path}")
         
-    def load_cookies(self):
-        """Load authentication cookies from file"""
-        if not os.path.exists(self.cookies_file):
-            print(f"{Fore.RED}Error: No authentication cookies found!{Style.RESET_ALL}")
-            print(f"{Fore.YELLOW}Manual login required locally first.{Style.RESET_ALL}")
-            print(f"Please run this tool locally with a non-headless browser to authenticate once.")
-            return False
+        self.driver = uc.Chrome(options=options, use_subprocess=True)
+        self.wait = WebDriverWait(self.driver, 30) # Increased wait to 30s
         
+    def check_login(self):
         try:
-            self.driver.get("https://www.youtube.com")
-            with open(self.cookies_file, "rb") as f:
-                cookies = pickle.load(f)
-                for cookie in cookies:
-                    try:
-                        self.driver.add_cookie(cookie)
-                    except:
-                        pass
-            self.driver.refresh()
-            time.sleep(2)
+            self.driver.get("https://studio.youtube.com")
+            if "accounts.google.com" in self.driver.current_url:
+                print(f"{Fore.YELLOW}--- FIRST TIME LOGIN REQUIRED ---{Style.RESET_ALL}")
+                input(f"\n{Fore.GREEN}Log in to Google, then press ENTER here...{Style.RESET_ALL}")
+            else:
+                print(f"{Fore.GREEN}Login detected!{Style.RESET_ALL}")
             return True
         except Exception as e:
-            print(f"{Fore.RED}Error loading cookies: {e}{Style.RESET_ALL}")
+            print(f"{Fore.RED}Error checking login: {e}{Style.RESET_ALL}")
             return False
+            
+    def force_click(self, element):
+        """Javascript Click (Ignores obstructions)"""
+        self.driver.execute_script("arguments[0].click();", element)
     
-    def upload_video(self, video_path, metadata):
-        """Upload a video to YouTube"""
+    def handle_popups(self):
+        """Aggressively closes any dialogs blocking the screen"""
         try:
-            # Navigate to YouTube Studio
-            print(f"{Fore.CYAN}Opening YouTube Studio...{Style.RESET_ALL}")
-            self.driver.get("https://studio.youtube.com")
+            # 1. Close 'Video Processing' / 'Upload Complete' dialogs
+            close_buttons = self.driver.find_elements(By.ID, "close-button")
+            for btn in close_buttons:
+                if btn.is_displayed():
+                    self.force_click(btn)
+                    print(f"{Fore.YELLOW}Closed a popup dialog.{Style.RESET_ALL}")
+                    time.sleep(1)
+            
+            # 2. Close 'Welcome' or 'Dark Mode' tooltips
+            dismiss_btns = self.driver.find_elements(By.XPATH, "//*[text()='Dismiss' or text()='Close']")
+            for btn in dismiss_btns:
+                if btn.is_displayed():
+                    self.force_click(btn)
+        except:
+            pass
+
+    def upload_video(self, video_path, metadata):
+        try:
+            print(f"{Fore.CYAN}Navigating to Dashboard...{Style.RESET_ALL}")
+            if "studio.youtube.com" not in self.driver.current_url:
+                self.driver.get("https://studio.youtube.com")
             time.sleep(3)
             
-            # Click "Create" button
-            create_button = self.wait.until(
-                EC.element_to_be_clickable((By.XPATH, "//yt-button-shape[@aria-label='Create a new video or post']"))
-            )
-            create_button.click()
+            # KILL POPUPS BEFORE STARTING
+            self.handle_popups()
+            
+            # --- FIND CREATE BUTTON ---
+            print(f"{Fore.CYAN}Looking for Create button...{Style.RESET_ALL}")
+            create_button = None
+            try:
+                create_button = self.wait.until(EC.presence_of_element_located((By.ID, "create-icon")))
+            except:
+                try:
+                    create_button = self.driver.find_element(By.XPATH, "//*[text()='Create']")
+                except:
+                    pass
+
+            if create_button:
+                self.force_click(create_button)
+            else:
+                print(f"{Fore.RED}Could not find Create button. Retrying navigation...{Style.RESET_ALL}")
+                self.driver.get("https://studio.youtube.com")
+                return False
+            
             time.sleep(1)
             
             # Click "Upload videos"
-            upload_button = self.wait.until(
-                EC.element_to_be_clickable((By.XPATH, "//yt-formatted-string[text()='Upload video']"))
-            )
-            upload_button.click()
+            print(f"{Fore.CYAN}Clicking Upload Video...{Style.RESET_ALL}")
+            upload_button = self.wait.until(EC.presence_of_element_located((By.ID, "text-item-0")))
+            self.force_click(upload_button)
             time.sleep(2)
             
-            # Send file to input element
+            # Send file
             print(f"{Fore.CYAN}Uploading file: {video_path}...{Style.RESET_ALL}")
-            file_input = self.wait.until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, "input[type='file']"))
-            )
-            file_input.send_keys(os.path.abspath(video_path))
-            time.sleep(5)
+            file_input = self.wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "input[type='file']")))
+            abs_path = os.path.abspath(video_path)
+            file_input.send_keys(abs_path)
+            
+            # --- CRITICAL FIX: WAIT FOR TITLE BOX ---
+            # We wait longer here because the file is being processed
+            print(f"{Fore.CYAN}Waiting for file processing (Title box)...{Style.RESET_ALL}")
+            title_input = self.wait.until(EC.element_to_be_clickable((By.ID, "textbox")))
+            time.sleep(3) # Extra safety pause
             
             # Fill title
-            title_input = self.wait.until(
-                EC.presence_of_element_located((By.ID, "textbox"))
-            )
             title_input.clear()
             title_input.send_keys(metadata.get("title", "Untitled"))
-            print(f"{Fore.GREEN}Title set: {metadata.get('title', 'Untitled')}{Style.RESET_ALL}")
+            print(f"{Fore.GREEN}Title set.{Style.RESET_ALL}")
             
-            # Fill description
-            description_input = self.driver.find_elements(By.ID, "textbox")[1]
-            description_input.clear()
-            description_input.send_keys(metadata.get("description", ""))
-            print(f"{Fore.GREEN}Description set{Style.RESET_ALL}")
-            
-            # Handle "Made for kids" - Click "No"
+            # Kids Check (No)
             time.sleep(1)
-            no_kids_button = self.wait.until(
-                EC.element_to_be_clickable((By.XPATH, "//yt-formatted-string[text()='No, it\\'s not made for kids']"))
-            )
-            no_kids_button.click()
-            print(f"{Fore.GREEN}Set: Not made for kids{Style.RESET_ALL}")
+            no_kids = self.wait.until(EC.presence_of_element_located((By.NAME, "VIDEO_MADE_FOR_KIDS_NOT_MFK")))
+            self.force_click(no_kids)
             
-            # Handle visibility
+            # Click Next x3
+            for i in range(3):
+                next_btn = self.driver.find_element(By.ID, "next-button")
+                self.force_click(next_btn)
+                time.sleep(1)
+            
+            # Visibility
             visibility = metadata.get("visibility", "private").lower()
-            visibility_button = self.wait.until(
-                EC.element_to_be_clickable((By.NAME, "VIDEO_MADE_FOR_KIDS_MDE"))
-            )
-            visibility_button.click()
-            time.sleep(1)
-            
             if visibility == "public":
-                public_option = self.wait.until(
-                    EC.element_to_be_clickable((By.XPATH, "//yt-formatted-string[text()='Public']"))
-                )
-                public_option.click()
-                print(f"{Fore.GREEN}Visibility: Public{Style.RESET_ALL}")
-            elif visibility == "schedule":
-                schedule_option = self.wait.until(
-                    EC.element_to_be_clickable((By.XPATH, "//yt-formatted-string[text()='Schedule']"))
-                )
-                schedule_option.click()
-                print(f"{Fore.GREEN}Visibility: Scheduled{Style.RESET_ALL}")
+                self.force_click(self.driver.find_element(By.NAME, "PUBLIC"))
+            elif visibility == "unlisted":
+                self.force_click(self.driver.find_element(By.NAME, "UNLISTED"))
             else:
-                private_option = self.wait.until(
-                    EC.element_to_be_clickable((By.XPATH, "//yt-formatted-string[text()='Private']"))
-                )
-                private_option.click()
-                print(f"{Fore.GREEN}Visibility: Private{Style.RESET_ALL}")
+                self.force_click(self.driver.find_element(By.NAME, "PRIVATE"))
+                
+            # Done
+            print(f"{Fore.CYAN}Publishing...{Style.RESET_ALL}")
+            self.force_click(self.driver.find_element(By.ID, "done-button"))
             
-            # Click Next/Publish
-            publish_button = self.wait.until(
-                EC.element_to_be_clickable((By.XPATH, "//yt-button-shape[@aria-label='Publish']"))
-            )
-            publish_button.click()
-            print(f"{Fore.GREEN}Video published!{Style.RESET_ALL}")
-            time.sleep(3)
+            # Wait for "Video Published" confirmation
+            print(f"{Fore.GREEN}Waiting for upload to finish...{Style.RESET_ALL}")
             
+            # Wait until the 'close' button appears, indicating success
+            try:
+                close_btn = self.wait.until(EC.presence_of_element_located((By.ID, "close-button")))
+                print(f"{Fore.GREEN}Upload confirmed! Closing dialog.{Style.RESET_ALL}")
+                self.force_click(close_btn)
+                time.sleep(2)
+            except:
+                print(f"{Fore.YELLOW}Warning: Confirmation dialog didn't appear normally.{Style.RESET_ALL}")
+                
             return True
             
         except Exception as e:
-            print(f"{Fore.RED}Error uploading video: {e}{Style.RESET_ALL}")
+            print(f"{Fore.RED}Error uploading: {e}{Style.RESET_ALL}")
+            # Refresh to clear any stuck state for the next video
+            self.driver.refresh()
+            time.sleep(5)
             return False
-    
+
     def close(self):
-        """Close the browser"""
         if self.driver:
             self.driver.quit()
 
 def upload_all_videos():
-    """Scan ready_to_upload and upload all videos"""
     print(f"\n{Fore.YELLOW}--- Starting YouTube Upload ---{Style.RESET_ALL}")
-    
     uploader = YouTubeUploader()
     uploader.setup_driver()
     
-    if not uploader.load_cookies():
+    if not uploader.check_login():
         uploader.close()
         return
     
     ready_dir = "ready_to_upload"
-    if not os.path.exists(ready_dir):
-        print(f"{Fore.YELLOW}No ready_to_upload directory found.{Style.RESET_ALL}")
-        uploader.close()
-        return
-    
-    uploaded = 0
-    failed = 0
-    
     for folder in os.listdir(ready_dir):
         folder_path = os.path.join(ready_dir, folder)
-        if not os.path.isdir(folder_path):
-            continue
+        if not os.path.isdir(folder_path): continue
         
-        metadata_path = os.path.join(folder_path, "metadata.json")
         video_path = None
-        
-        # Find video file
         for file in os.listdir(folder_path):
             if file.lower().endswith(".mp4"):
                 video_path = os.path.join(folder_path, file)
                 break
         
-        if not video_path or not os.path.exists(metadata_path):
-            print(f"{Fore.YELLOW}Skipping {folder}: Missing video or metadata{Style.RESET_ALL}")
-            continue
-        
-        # Load metadata
-        try:
-            with open(metadata_path, 'r') as f:
-                metadata = json.load(f)
-        except Exception as e:
-            print(f"{Fore.RED}Error reading metadata for {folder}: {e}{Style.RESET_ALL}")
-            failed += 1
-            continue
-        
-        # Upload
-        if uploader.upload_video(video_path, metadata):
-            uploaded += 1
-            print(f"{Fore.GREEN}Successfully uploaded {folder}{Style.RESET_ALL}\n")
-        else:
-            failed += 1
-            print(f"{Fore.RED}Failed to upload {folder}{Style.RESET_ALL}\n")
-    
-    uploader.close()
-    
-    print(f"\n{Fore.YELLOW}--- Upload Summary ---{Style.RESET_ALL}")
-    print(f"{Fore.GREEN}Uploaded: {uploaded}{Style.RESET_ALL}")
-    print(f"{Fore.RED}Failed: {failed}{Style.RESET_ALL}")
-    print(f"{Fore.YELLOW}--- Finished ---{Style.RESET_ALL}\n")
+        if video_path:
+            try:
+                with open(os.path.join(folder_path, "metadata.json"), 'r') as f:
+                    metadata = json.load(f)
+                
+                if metadata.get("status") == "uploaded":
+                    print(f"Skipping already uploaded: {folder}")
+                    continue
+
+                if uploader.upload_video(video_path, metadata):
+                    print(f"DONE: {folder}")
+                    metadata["status"] = "uploaded"
+                    with open(os.path.join(folder_path, "metadata.json"), 'w') as f:
+                        json.dump(metadata, f, indent=4)
+                else:
+                    print(f"FAILED: {folder}")
+            except Exception as e:
+                print(f"Skipping {folder}: {e}")
 
 if __name__ == "__main__":
     upload_all_videos()

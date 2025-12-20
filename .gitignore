@@ -1,6 +1,6 @@
-node_modules
-dist
-.DS_Store
-server/public
-vite.config.ts.*
-*.tar.gz
+__pycache__/
+chrome_profile/
+ready_to_upload/
+input_videos/
+*.pkl
+*.log
